@@ -1,6 +1,6 @@
 {
   "name": "@agnostico/browser-solidity-compiler",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Solidity compiler that works in the browser",
   "homepage": "https://agnostico.xyz",
   "keywords": [
@@ -33,12 +33,12 @@
   },
   "main": "dist/index.js",
   "scripts": {
-    "test": "jest --verbose",
-    "test:cover": "jest --coverage",
+    "test": "npm run build && node --test test/*.test.js",
     "lint": "eslint .",
     "build": "tsc"
   },
   "author": "Abdulhafiz Ahmed <abdulhafiz@agnostico.xyz> (http://t.me/rexdavinci)",
+  "contributors": ["MP <mp-freatic> (https://github.com/mp-freatic])"],
   "license": "ISC",
   "devDependencies": {
     "@types/jest": "^29.0.3",

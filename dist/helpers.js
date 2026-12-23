@@ -10,24 +10,38 @@ var __assign = (this && this.__assign) || function () {
     };
     return __assign.apply(this, arguments);
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createCompileInput = void 0;
 var createCompileInput = function (contractBody, options) {
     if (options === void 0) { options = {}; }
-    var CompileInput = {
+    if (typeof contractBody !== 'string') {
+        throw new TypeError('contractBody must be a string');
+    }
+    var outputSelection = options.outputSelection, settings = __rest(options, ["outputSelection"]);
+    return JSON.stringify({
         language: 'Solidity',
         sources: {
             'Compiled_Contracts': {
-                content: contractBody
-            }
+                content: contractBody,
+            },
         },
-        settings: __assign(__assign({}, options), { outputSelection: {
-                '*': {
+        settings: __assign(__assign({}, settings), { outputSelection: __assign(__assign({}, (typeof outputSelection === 'object' && outputSelection !== null
+                ? outputSelection
+                : {})), { '*': {
                     '*': ['*'],
-                },
-            } }),
-    };
-    return JSON.stringify(CompileInput);
+                } }) }),
+    });
 };
 exports.createCompileInput = createCompileInput;
 //# sourceMappingURL=helpers.js.map

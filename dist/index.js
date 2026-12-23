@@ -1,4 +1,30 @@
 "use strict";
+var __extends = (this && this.__extends) || (function () {
+    var extendStatics = function (d, b) {
+        extendStatics = Object.setPrototypeOf ||
+            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
+            function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
+        return extendStatics(d, b);
+    };
+    return function (d, b) {
+        if (typeof b !== "function" && b !== null)
+            throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+        extendStatics(d, b);
+        function __() { this.constructor = d; }
+        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
+    };
+})();
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -14,7 +40,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     function verb(n) { return function (v) { return step([n, v]); }; }
     function step(op) {
         if (f) throw new TypeError("Generator is already executing.");
-        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+        while (_) try {
             if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
             if (y = 0, t) op = [op[0] & 2, t.value];
             switch (op[0]) {
@@ -36,68 +62,142 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCompilerVersions = exports.solidityCompiler = void 0;
+exports.createCompileInput = exports.disposeSolidityCompiler = exports.getCompilerVersions = exports.solidityCompiler = exports.SolidityCompilerError = void 0;
 var browser_solidity_worker_1 = require("./browser.solidity.worker");
 var helpers_1 = require("./helpers");
+Object.defineProperty(exports, "createCompileInput", { enumerable: true, get: function () { return helpers_1.createCompileInput; } });
 var currentId = 0;
-var solidityCompiler = function (_a) { return __awaiter(void 0, [_a], void 0, function (_b) {
-    var worker, input, id;
-    var version = _b.version, contractBody = _b.contractBody, options = _b.options;
-    return __generator(this, function (_c) {
-        worker = new Worker(URL.createObjectURL(new Blob(["(".concat(browser_solidity_worker_1.browserSolidityCompiler, ")()")], { type: 'module' })));
-        input = (0, helpers_1.createCompileInput)(contractBody, options);
-        id = currentId++;
-        return [2 /*return*/, new Promise(function (resolve, reject) {
-                var handleMessage = function (_a) {
-                    var data = _a.data;
-                    var responseId = data.id, result = data.result;
-                    if (responseId === id) {
-                        worker.removeEventListener('message', handleMessage);
-                        worker.removeEventListener('error', handleError);
-                        worker.terminate();
-                        resolve(result);
-                    }
-                };
-                var handleError = function (err) {
-                    worker.removeEventListener('message', handleMessage);
-                    worker.removeEventListener('error', handleError);
-                    worker.terminate();
-                    reject(err);
-                };
-                worker.addEventListener('message', handleMessage);
-                worker.addEventListener('error', handleError);
-                worker.postMessage({ id: id, input: input, version: version });
-            })];
+var workerScriptUrl;
+var versionsPromise;
+var workerPools = new Map();
+var SolidityCompilerError = /** @class */ (function (_super) {
+    __extends(SolidityCompilerError, _super);
+    function SolidityCompilerError(message) {
+        var _this = _super.call(this, message) || this;
+        _this.name = 'SolidityCompilerError';
+        return _this;
+    }
+    return SolidityCompilerError;
+}(Error));
+exports.SolidityCompilerError = SolidityCompilerError;
+var getWorkerScriptUrl = function () {
+    if (!workerScriptUrl) {
+        workerScriptUrl = URL.createObjectURL(new Blob(["(".concat(browser_solidity_worker_1.browserSolidityCompiler, ")()")], {
+            type: 'application/javascript',
+        }));
+    }
+    return workerScriptUrl;
+};
+var getPooledWorker = function (key) {
+    var existing = workerPools.get(key);
+    if (existing) {
+        return existing;
+    }
+    var worker = new Worker(getWorkerScriptUrl());
+    var pooled = {
+        worker: worker,
+        pending: new Map(),
+    };
+    worker.addEventListener('message', function (_a) {
+        var data = _a.data;
+        var request = pooled.pending.get(data.id);
+        if (!request) {
+            return;
+        }
+        pooled.pending.delete(data.id);
+        clearTimeout(request.timeoutId);
+        if (data.error) {
+            request.reject(new SolidityCompilerError(typeof data.error === 'string'
+                ? data.error
+                : data.error.message || 'Solidity compilation failed'));
+        }
+        else {
+            request.resolve(data.result);
+        }
     });
-}); };
+    worker.addEventListener('error', function (event) {
+        pooled.pending.forEach(function (request) {
+            clearTimeout(request.timeoutId);
+            request.reject(new SolidityCompilerError(event.message || 'The Solidity compiler worker failed'));
+        });
+        pooled.pending.clear();
+        workerPools.delete(key);
+        worker.terminate();
+    });
+    workerPools.set(key, pooled);
+    return pooled;
+};
+var requestWorker = function (poolKey, payload, timeoutMs) {
+    var pooled = getPooledWorker(poolKey);
+    var id = currentId++;
+    return new Promise(function (resolve, reject) {
+        var timeoutId = globalThis.setTimeout(function () {
+            pooled.pending.delete(id);
+            if (pooled.pending.size === 0) {
+                workerPools.delete(poolKey);
+                pooled.worker.terminate();
+            }
+            reject(new SolidityCompilerError("Solidity compiler request timed out after ".concat(timeoutMs, "ms")));
+        }, timeoutMs);
+        pooled.pending.set(id, { resolve: resolve, reject: reject, timeoutId: timeoutId });
+        pooled.worker.postMessage(__assign({ id: id }, payload));
+    });
+};
+var solidityCompiler = function (_a) {
+    var version = _a.version, contractBody = _a.contractBody, options = _a.options, _b = _a.timeoutMs, timeoutMs = _b === void 0 ? 300000 : _b;
+    return __awaiter(void 0, void 0, void 0, function () {
+        var input;
+        return __generator(this, function (_c) {
+            if (typeof Worker === 'undefined') {
+                throw new SolidityCompilerError('Web Workers are not supported by this browser');
+            }
+            if (typeof version !== 'string' || version.length === 0) {
+                throw new TypeError('A compiler version URL is required');
+            }
+            if (typeof contractBody !== 'string') {
+                throw new TypeError('contractBody must be a string');
+            }
+            if (timeoutMs <= 0) {
+                throw new RangeError('timeoutMs must be greater than zero');
+            }
+            input = (0, helpers_1.createCompileInput)(contractBody, options);
+            return [2 /*return*/, requestWorker(version, { input: input, version: version }, timeoutMs)];
+        });
+    });
+};
 exports.solidityCompiler = solidityCompiler;
-var getCompilerVersions = function () { return __awaiter(void 0, void 0, void 0, function () {
-    var worker, id;
-    return __generator(this, function (_a) {
-        worker = new Worker(URL.createObjectURL(new Blob(["(".concat(browser_solidity_worker_1.browserSolidityCompiler, ")()")], { type: 'module' })));
-        id = currentId++;
-        return [2 /*return*/, new Promise(function (resolve, reject) {
-                var handleMessage = function (_a) {
-                    var data = _a.data;
-                    var responseId = data.id, result = data.result;
-                    if (responseId === id) {
-                        worker.removeEventListener('message', handleMessage);
-                        worker.removeEventListener('error', handleError);
-                        worker.terminate();
-                        resolve(result);
-                    }
-                };
-                var handleError = function (err) {
-                    worker.removeEventListener('message', handleMessage);
-                    worker.removeEventListener('error', handleError);
-                    worker.terminate();
-                    reject(err);
-                };
-                worker.addEventListener('message', handleMessage);
-                worker.addEventListener('error', handleError);
-                worker.postMessage({ id: id, input: 'fetch-compiler-versions' });
-            })];
+var getCompilerVersions = function (timeoutMs) {
+    if (timeoutMs === void 0) { timeoutMs = 30000; }
+    return __awaiter(void 0, void 0, void 0, function () {
+        return __generator(this, function (_a) {
+            if (typeof Worker === 'undefined') {
+                throw new SolidityCompilerError('Web Workers are not supported by this browser');
+            }
+            if (timeoutMs <= 0) {
+                throw new RangeError('timeoutMs must be greater than zero');
+            }
+            if (!versionsPromise) {
+                versionsPromise = requestWorker('compiler-versions', { input: 'fetch-compiler-versions' }, timeoutMs).catch(function (error) {
+                    versionsPromise = undefined;
+                    throw error;
+                });
+            }
+            return [2 /*return*/, versionsPromise];
+        });
     });
-}); };
+};
 exports.getCompilerVersions = getCompilerVersions;
+var disposeSolidityCompiler = function () {
+    workerPools.forEach(function (_a) {
+        var worker = _a.worker;
+        return worker.terminate();
+    });
+    workerPools.clear();
+    versionsPromise = undefined;
+    if (workerScriptUrl) {
+        URL.revokeObjectURL(workerScriptUrl);
+        workerScriptUrl = undefined;
+    }
+};
+exports.disposeSolidityCompiler = disposeSolidityCompiler;
 //# sourceMappingURL=index.js.map

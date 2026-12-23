@@ -39,6 +39,7 @@ await solidityCompiler({
 | version | `string` | Yes | 
 | contractBody | `string` | Yes |
 | options | `object` | No | { } |
+| timeoutMs | `number` | No | `300000` |
 
 The options parameter currently ONLY supports the choice to add optimization
 
@@ -48,6 +49,11 @@ options.optimizer = {
   runs: number,
 }
 ```
+
+Compilers are cached per version and reused, so repeated compilations avoid
+re-downloading and re-initializing the Solidity WebAssembly module. Call
+`disposeSolidityCompiler()` when your application unmounts or otherwise no
+longer needs the compiler.
 
 [example](https://github.com/rexdavinci/browser-solidity-compiler/tree/example)
 
