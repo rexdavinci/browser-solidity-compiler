@@ -1,6 +1,7 @@
 import { browserSolidityCompiler } from './browser.solidity.worker';
 import {
   CompilerOptions,
+  CompilerSources,
   createCompileInput,
 } from './helpers';
 
@@ -31,7 +32,8 @@ export class SolidityCompilerError extends Error {
 
 export interface SolidityCompilerRequest {
   version: string;
-  contractBody: string;
+  contractBody?: string;
+  sources?: CompilerSources;
   options?: CompilerOptions;
   timeoutMs?: number;
 }
@@ -128,6 +130,7 @@ const requestWorker = (
 export const solidityCompiler = async ({
   version,
   contractBody,
+  sources,
   options,
   timeoutMs = 300000,
 }: SolidityCompilerRequest): Promise<unknown> => {
@@ -137,14 +140,22 @@ export const solidityCompiler = async ({
   if (typeof version !== 'string' || version.length === 0) {
     throw new TypeError('A compiler version URL is required');
   }
-  if (typeof contractBody !== 'string') {
-    throw new TypeError('contractBody must be a string');
+  if (
+    (typeof contractBody === 'undefined') ===
+    (typeof sources === 'undefined')
+  ) {
+    throw new TypeError('Provide either contractBody or sources, but not both');
   }
   if (timeoutMs <= 0) {
     throw new RangeError('timeoutMs must be greater than zero');
   }
 
-  const input = createCompileInput(contractBody, options);
+  const input = createCompileInput(
+    (typeof contractBody === 'string' ? contractBody : sources) as
+      | string
+      | CompilerSources,
+    options
+  );
   return requestWorker(version, { input, version }, timeoutMs);
 };
 
@@ -181,4 +192,4 @@ export const disposeSolidityCompiler = (): void => {
 };
 
 export { createCompileInput };
-export type { CompilerOptions };
+export type { CompilerOptions, CompilerSources };

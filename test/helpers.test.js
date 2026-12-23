@@ -18,6 +18,32 @@ test('createCompileInput creates standard JSON input', () => {
 test('createCompileInput rejects invalid contract bodies', () => {
   assert.throws(
     () => createCompileInput(null),
-    /contractBody must be a string/
+    /compiler input must be a string/
+  );
+});
+
+test('createCompileInput preserves named sources for multi-file imports', () => {
+  const input = JSON.parse(
+    createCompileInput({
+      'contracts/Token.sol': 'contract Token {}',
+      'contracts/App.sol':
+        'import "./Token.sol"; contract App is Token {}',
+    })
+  );
+
+  assert.deepEqual(Object.keys(input.sources), [
+    'contracts/Token.sol',
+    'contracts/App.sol',
+  ]);
+  assert.equal(
+    input.sources['contracts/App.sol'].content,
+    'import "./Token.sol"; contract App is Token {}'
+  );
+});
+
+test('createCompileInput requires at least one source', () => {
+  assert.throws(
+    () => createCompileInput({}),
+    /at least one Solidity source/
   );
 });
