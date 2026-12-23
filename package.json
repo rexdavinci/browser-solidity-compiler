@@ -1,11 +1,11 @@
 {
-  "homepage": "https://github.com/rexdavinci.github.io/browser-solidity-compiler",
+  "homepage": "https://rexdavinci.github.io/browser-solidity-compiler",
   "description": "An example reactJS app using @agnostico/browser-compiler",
   "name": "example",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@agnostico/browser-solidity-compiler": "^0.1.1",
+    "@agnostico/browser-solidity-compiler": "github:rexdavinci/browser-solidity-compiler#main",
     "@testing-library/jest-dom": "^5.16.5",
     "@testing-library/react": "^13.4.0",
     "@testing-library/user-event": "^13.5.0",
@@ -20,6 +20,8 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "update:compiler": "npm install @agnostico/browser-solidity-compiler@github:rexdavinci/browser-solidity-compiler#main --save",
+    "prebuild": "npm run update:compiler",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
     "start": "react-scripts start",
