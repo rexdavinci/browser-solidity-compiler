@@ -213,8 +213,8 @@ function App() {
     }
   };
 
-  const copyBytecode = async (bytecode: string) => {
-    await navigator.clipboard.writeText(bytecode);
+  const copyValue = async (value: string) => {
+    await navigator.clipboard.writeText(value);
   };
 
   const updateActiveContent = (nextContent: string) => {
@@ -484,14 +484,26 @@ function App() {
                         <dd>{contract.abi?.length ?? 0}</dd>
                       </div>
                     </dl>
-                    {bytecode && (
-                      <button
-                        className="copy-button"
-                        onClick={() => copyBytecode(`0x${bytecode}`)}
-                      >
-                        Copy bytecode
-                      </button>
-                    )}
+                    <div className="artifact-actions">
+                      {bytecode && (
+                        <button
+                          className="copy-button"
+                          onClick={() => copyValue(`0x${bytecode}`)}
+                        >
+                          Copy bytecode
+                        </button>
+                      )}
+                      {contract.abi && (
+                        <button
+                          className="copy-button"
+                          onClick={() =>
+                            copyValue(JSON.stringify(contract.abi, null, 2))
+                          }
+                        >
+                          Copy ABI
+                        </button>
+                      )}
+                    </div>
                   </article>
                 );
               })}

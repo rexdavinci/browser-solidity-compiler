@@ -26,6 +26,8 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Use HTTPS for public git dependencies
+        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - run: npm ci
       - run: npm run build
       - uses: actions/configure-pages@v5

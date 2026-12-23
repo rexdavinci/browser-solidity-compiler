@@ -29,11 +29,25 @@ test('renders the browser compiler workspace', async () => {
 });
 
 test('loads multiple Solidity files as named sources', async () => {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
   (getCompilerVersions as jest.Mock).mockResolvedValue({
     releases: { '0.8.20': 'soljson-v0.8.20.js' },
     latestRelease: '0.8.20',
   });
-  (solidityCompiler as jest.Mock).mockResolvedValue({ contracts: {} });
+  (solidityCompiler as jest.Mock).mockResolvedValue({
+    contracts: {
+      'App.sol': {
+        App: {
+          abi: [{ type: 'constructor', inputs: [] }],
+          evm: { bytecode: { object: '6000' } },
+        },
+      },
+    },
+  });
 
   render(<App />);
   await waitFor(() =>
@@ -56,7 +70,12 @@ test('loads multiple Solidity files as named sources', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: /compile/i }));
   await waitFor(() => expect(solidityCompiler).toHaveBeenCalledTimes(1));
-  expect(await screen.findByText('0 contracts')).toBeVisible();
+  expect(await screen.findByText('1 contract')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Copy bytecode' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy ABI' }));
+  expect(writeText).toHaveBeenCalledWith(
+    JSON.stringify([{ type: 'constructor', inputs: [] }], null, 2)
+  );
   expect(solidityCompiler).toHaveBeenCalledWith(
     expect.objectContaining({
       sources: {

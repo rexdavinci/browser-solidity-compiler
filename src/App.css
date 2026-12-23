@@ -633,6 +633,11 @@ textarea {
   text-underline-offset: 3px;
 }
 
+.artifact-actions {
+  display: flex;
+  gap: 16px;
+}
+
 .feature-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

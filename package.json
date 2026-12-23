@@ -20,7 +20,7 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "update:compiler": "npm install @agnostico/browser-solidity-compiler@github:rexdavinci/browser-solidity-compiler#main --save",
+    "update:compiler": "npm install @agnostico/browser-solidity-compiler@git+https://github.com/rexdavinci/browser-solidity-compiler.git#main --save",
     "prebuild": "npm run update:compiler",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
