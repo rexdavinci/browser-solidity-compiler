@@ -34,10 +34,26 @@ await solidityCompiler({
 })
 ```
 
+To compile multiple files while preserving imports, provide `sources` instead
+of `contractBody`:
+
+```ts
+await solidityCompiler({
+  version: `https://binaries.soliditylang.org/bin/${version}`,
+  sources: {
+    'Token.sol': 'contract Token {}',
+    'App.sol': 'import "./Token.sol"; contract App is Token {}',
+  },
+});
+```
+
+Provide either `contractBody` or `sources` for each request.
+
 | Name | Type | Required | Default
 |-|-|-|-|
 | version | `string` | Yes | 
-| contractBody | `string` | Yes |
+| contractBody | `string` | One of `contractBody` or `sources` |
+| sources | `Record<string, string>` | One of `contractBody` or `sources` |
 | options | `object` | No | { } |
 | timeoutMs | `number` | No | `300000` |
 
