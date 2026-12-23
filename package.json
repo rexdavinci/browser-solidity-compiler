@@ -23,7 +23,7 @@
     "update:compiler": "npm install @agnostico/browser-solidity-compiler@git+https://github.com/rexdavinci/browser-solidity-compiler.git#main --save",
     "prebuild": "npm run update:compiler",
     "predeploy": "npm run build",
-    "deploy": "gh-pages -d build",
+    "deploy": "gh-pages -d build --add --dotfiles",
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
