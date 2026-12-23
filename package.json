@@ -1,6 +1,6 @@
 {
   "name": "@agnostico/browser-solidity-compiler",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Solidity compiler that works in the browser",
   "homepage": "https://agnostico.xyz",
   "keywords": [

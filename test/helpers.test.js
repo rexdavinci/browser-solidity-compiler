@@ -54,3 +54,9 @@ test('createCompileInput requires at least one source', () => {
 test('serialized worker has no external async helper dependency', () => {
   assert.doesNotMatch(browserSolidityCompiler.toString(), /__awaiter/);
 });
+
+test('serialized worker supports legacy compileStandard fallback', () => {
+  const serializedWorker = browserSolidityCompiler.toString();
+  assert.match(serializedWorker, /_compileStandard/);
+  assert.match(serializedWorker, /compileStandard/);
+});

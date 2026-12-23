@@ -36,14 +36,25 @@ function browserSolidityCompiler() {
                 compile = undefined;
             }
             var soljson = ctx.Module;
-            if (!soljson || !('_solidity_compile' in soljson)) {
+            if (!soljson) {
                 throw new Error('The Solidity compiler module did not initialize');
             }
             if (!compile) {
-                compile = soljson.cwrap('solidity_compile', 'string', [
-                    'string',
-                    'number',
-                ]);
+                if ('_solidity_compile' in soljson) {
+                    compile = soljson.cwrap('solidity_compile', 'string', [
+                        'string',
+                        'number',
+                    ]);
+                }
+                else if ('_compileStandard' in soljson) {
+                    compile = soljson.cwrap('compileStandard', 'string', [
+                        'string',
+                        'number',
+                    ]);
+                }
+                else {
+                    throw new Error('The Solidity compiler does not expose a compatible compile function');
+                }
             }
             if (!compile) {
                 throw new Error('The Solidity compiler function did not initialize');

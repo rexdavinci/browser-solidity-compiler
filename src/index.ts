@@ -8,6 +8,7 @@ import {
 let currentId = 0;
 let workerScriptUrl: string | undefined;
 let versionsPromise: Promise<unknown> | undefined;
+const SOLC_BIN_BASE_URL = 'https://binaries.soliditylang.org/bin/';
 
 interface PooledWorker {
   worker: Worker;
@@ -31,12 +32,205 @@ export class SolidityCompilerError extends Error {
 }
 
 export interface SolidityCompilerRequest {
-  version: string;
+  version?: string;
   contractBody?: string;
   sources?: CompilerSources;
   options?: CompilerOptions;
   timeoutMs?: number;
 }
+
+interface CompilerVersionListResponse {
+  releases?: Record<string, string>;
+}
+
+interface Semver {
+  major: number;
+  minor: number;
+  patch: number;
+}
+
+const stripComments = (source: string): string =>
+  source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+
+const parseSemver = (value: string): Semver | null => {
+  const match = value.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!match) {
+    return null;
+  }
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+  };
+};
+
+const compareSemver = (a: Semver, b: Semver): number => {
+  if (a.major !== b.major) {
+    return a.major - b.major;
+  }
+  if (a.minor !== b.minor) {
+    return a.minor - b.minor;
+  }
+  return a.patch - b.patch;
+};
+
+const matchesComparator = (
+  version: Semver,
+  operator: string,
+  expected: Semver
+): boolean => {
+  const comparison = compareSemver(version, expected);
+  if (operator === '>') {
+    return comparison > 0;
+  }
+  if (operator === '>=') {
+    return comparison >= 0;
+  }
+  if (operator === '<') {
+    return comparison < 0;
+  }
+  if (operator === '<=') {
+    return comparison <= 0;
+  }
+  if (operator === '=' || operator === '') {
+    return comparison === 0;
+  }
+  return false;
+};
+
+const matchesCaretRange = (version: Semver, expected: Semver): boolean => {
+  if (compareSemver(version, expected) < 0) {
+    return false;
+  }
+
+  if (expected.major > 0) {
+    return version.major === expected.major;
+  }
+  if (expected.minor > 0) {
+    return version.major === 0 && version.minor === expected.minor;
+  }
+  return (
+    version.major === 0 &&
+    version.minor === 0 &&
+    version.patch === expected.patch
+  );
+};
+
+const matchesTildeRange = (version: Semver, expected: Semver): boolean => {
+  if (compareSemver(version, expected) < 0) {
+    return false;
+  }
+  return version.major === expected.major && version.minor === expected.minor;
+};
+
+const matchesTerm = (version: Semver, term: string): boolean => {
+  const match = term.match(/^(>=|<=|>|<|=|\^|~)?\s*(\d+\.\d+\.\d+)$/);
+  if (!match) {
+    return false;
+  }
+
+  const operator = match[1] || '';
+  const expected = parseSemver(match[2]);
+  if (!expected) {
+    return false;
+  }
+
+  if (operator === '^') {
+    return matchesCaretRange(version, expected);
+  }
+  if (operator === '~') {
+    return matchesTildeRange(version, expected);
+  }
+  return matchesComparator(version, operator, expected);
+};
+
+const matchesPragma = (version: Semver, pragma: string): boolean => {
+  const disjunctiveGroups = pragma
+    .split('||')
+    .map((group) => group.trim())
+    .filter((group) => group.length > 0);
+
+  if (disjunctiveGroups.length === 0) {
+    return false;
+  }
+
+  return disjunctiveGroups.some((group) => {
+    const terms = group.split(/\s+/).filter((term) => term.length > 0);
+    if (terms.length === 0) {
+      return false;
+    }
+    return terms.every((term) => matchesTerm(version, term));
+  });
+};
+
+const getPragmas = (sourceTexts: string[]): string[] =>
+  sourceTexts.flatMap((source) => {
+    const matches = stripComments(source).matchAll(
+      /\bpragma\s+solidity\s+([^;]+);/g
+    );
+    return Array.from(matches, (match) => match[1].trim());
+  });
+
+const resolveAutoCompilerVersion = (
+  sourceTexts: string[],
+  releases: Record<string, string>
+): string => {
+  const pragmas = getPragmas(sourceTexts);
+  const parsedReleases = Object.entries(releases)
+    .map(([version, filename]) => ({
+      version,
+      filename,
+      parsed: parseSemver(version),
+    }))
+    .filter(
+      (entry): entry is { version: string; filename: string; parsed: Semver } =>
+        entry.parsed !== null
+    )
+    .sort((a, b) => compareSemver(b.parsed, a.parsed));
+
+  if (parsedReleases.length === 0) {
+    throw new Error('No compiler releases are available');
+  }
+
+  if (pragmas.length === 0) {
+    return `${SOLC_BIN_BASE_URL}${parsedReleases[0].filename}`;
+  }
+
+  const matched = parsedReleases.find((entry) =>
+    pragmas.every((pragma) => matchesPragma(entry.parsed, pragma))
+  );
+
+  if (!matched) {
+    throw new Error(
+      `No Solidity compiler release matches pragmas: ${pragmas.join(', ')}`
+    );
+  }
+
+  return `${SOLC_BIN_BASE_URL}${matched.filename}`;
+};
+
+const getCompilerVersionUrl = async ({
+  version,
+  contractBody,
+  sources,
+}: SolidityCompilerRequest): Promise<string> => {
+  if (typeof version === 'string' && version.length > 0 && version !== 'auto') {
+    return version;
+  }
+
+  const versionsResponse = (await getCompilerVersions()) as CompilerVersionListResponse;
+  const releases = versionsResponse.releases;
+  if (!releases || typeof releases !== 'object') {
+    throw new Error('Unable to resolve compiler versions');
+  }
+
+  const sourceTexts =
+    typeof contractBody === 'string' ? [contractBody] : Object.values(sources || {});
+
+  return resolveAutoCompilerVersion(sourceTexts, releases);
+};
 
 const getWorkerScriptUrl = (): string => {
   if (!workerScriptUrl) {
@@ -137,9 +331,6 @@ export const solidityCompiler = async ({
   if (typeof Worker === 'undefined') {
     throw new SolidityCompilerError('Web Workers are not supported by this browser');
   }
-  if (typeof version !== 'string' || version.length === 0) {
-    throw new TypeError('A compiler version URL is required');
-  }
   if (
     (typeof contractBody === 'undefined') ===
     (typeof sources === 'undefined')
@@ -156,7 +347,16 @@ export const solidityCompiler = async ({
       | CompilerSources,
     options
   );
-  return requestWorker(version, { input, version }, timeoutMs);
+  const resolvedVersion = await getCompilerVersionUrl({
+    version,
+    contractBody,
+    sources,
+  });
+  if (typeof resolvedVersion !== 'string' || resolvedVersion.length === 0) {
+    throw new TypeError('A compiler version URL is required');
+  }
+
+  return requestWorker(resolvedVersion, { input, version: resolvedVersion }, timeoutMs);
 };
 
 export const getCompilerVersions = async (

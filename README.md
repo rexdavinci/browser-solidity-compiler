@@ -48,10 +48,14 @@ await solidityCompiler({
 ```
 
 Provide either `contractBody` or `sources` for each request.
+When `version` is omitted or set to `"auto"`, the compiler fetches available
+releases and selects the latest version that satisfies all Solidity pragma
+constraints found in the provided sources (comments are ignored while scanning
+for pragmas).
 
 | Name | Type | Required | Default
 |-|-|-|-|
-| version | `string` | Yes | 
+| version | `string` | No | `"auto"` (pragma-based) | 
 | contractBody | `string` | One of `contractBody` or `sources` |
 | sources | `Record<string, string>` | One of `contractBody` or `sources` |
 | options | `object` | No | { } |

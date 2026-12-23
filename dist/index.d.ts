@@ -3,7 +3,7 @@ export declare class SolidityCompilerError extends Error {
     constructor(message: string);
 }
 export interface SolidityCompilerRequest {
-    version: string;
+    version?: string;
     contractBody?: string;
     sources?: CompilerSources;
     options?: CompilerOptions;
