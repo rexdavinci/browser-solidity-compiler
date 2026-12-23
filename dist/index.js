@@ -144,7 +144,7 @@ var requestWorker = function (poolKey, payload, timeoutMs) {
     });
 };
 var solidityCompiler = function (_a) {
-    var version = _a.version, contractBody = _a.contractBody, options = _a.options, _b = _a.timeoutMs, timeoutMs = _b === void 0 ? 300000 : _b;
+    var version = _a.version, contractBody = _a.contractBody, sources = _a.sources, options = _a.options, _b = _a.timeoutMs, timeoutMs = _b === void 0 ? 300000 : _b;
     return __awaiter(void 0, void 0, void 0, function () {
         var input;
         return __generator(this, function (_c) {
@@ -154,13 +154,14 @@ var solidityCompiler = function (_a) {
             if (typeof version !== 'string' || version.length === 0) {
                 throw new TypeError('A compiler version URL is required');
             }
-            if (typeof contractBody !== 'string') {
-                throw new TypeError('contractBody must be a string');
+            if ((typeof contractBody === 'undefined') ===
+                (typeof sources === 'undefined')) {
+                throw new TypeError('Provide either contractBody or sources, but not both');
             }
             if (timeoutMs <= 0) {
                 throw new RangeError('timeoutMs must be greater than zero');
             }
-            input = (0, helpers_1.createCompileInput)(contractBody, options);
+            input = (0, helpers_1.createCompileInput)((typeof contractBody === 'string' ? contractBody : sources), options);
             return [2 /*return*/, requestWorker(version, { input: input, version: version }, timeoutMs)];
         });
     });

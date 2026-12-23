@@ -23,19 +23,31 @@ var __rest = (this && this.__rest) || function (s, e) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createCompileInput = void 0;
-var createCompileInput = function (contractBody, options) {
+var createCompileInput = function (contractBodyOrSources, options) {
     if (options === void 0) { options = {}; }
-    if (typeof contractBody !== 'string') {
-        throw new TypeError('contractBody must be a string');
+    var sources;
+    if (typeof contractBodyOrSources === 'string') {
+        sources = { Compiled_Contracts: contractBodyOrSources };
+    }
+    else if (contractBodyOrSources &&
+        typeof contractBodyOrSources === 'object' &&
+        !Array.isArray(contractBodyOrSources) &&
+        Object.values(contractBodyOrSources).every(function (source) { return typeof source === 'string'; })) {
+        sources = contractBodyOrSources;
+    }
+    else {
+        throw new TypeError('compiler input must be a string or a record of named source strings');
+    }
+    if (Object.keys(sources).length === 0) {
+        throw new TypeError('at least one Solidity source is required');
     }
     var outputSelection = options.outputSelection, settings = __rest(options, ["outputSelection"]);
     return JSON.stringify({
         language: 'Solidity',
-        sources: {
-            'Compiled_Contracts': {
-                content: contractBody,
-            },
-        },
+        sources: Object.fromEntries(Object.entries(sources).map(function (_a) {
+            var name = _a[0], content = _a[1];
+            return [name, { content: content }];
+        })),
         settings: __assign(__assign({}, settings), { outputSelection: __assign(__assign({}, (typeof outputSelection === 'object' && outputSelection !== null
                 ? outputSelection
                 : {})), { '*': {

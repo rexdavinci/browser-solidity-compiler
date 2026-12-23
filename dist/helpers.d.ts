@@ -9,4 +9,5 @@ export interface CompilerOptions {
     libraries?: Record<string, Record<string, string>>;
     [key: string]: unknown;
 }
-export declare const createCompileInput: (contractBody: string, options?: CompilerOptions) => string;
+export declare type CompilerSources = Record<string, string>;
+export declare const createCompileInput: (contractBodyOrSources: string | CompilerSources, options?: CompilerOptions) => string;
