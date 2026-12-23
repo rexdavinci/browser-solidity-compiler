@@ -1,6 +1,6 @@
 {
   "name": "@agnostico/browser-solidity-compiler",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Solidity compiler that works in the browser",
   "homepage": "https://agnostico.xyz",
   "keywords": [
@@ -38,7 +38,9 @@
     "build": "tsc"
   },
   "author": "Abdulhafiz Ahmed <abdulhafiz@agnostico.xyz> (http://t.me/rexdavinci)",
-  "contributors": ["MP <mp-freatic> (https://github.com/mp-freatic])"],
+  "contributors": [
+    "MP <mp-freatic> (https://github.com/mp-freatic])"
+  ],
   "license": "ISC",
   "devDependencies": {
     "@types/jest": "^29.0.3",
