@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCompileInput } = require('../dist/helpers');
+const {
+  browserSolidityCompiler,
+} = require('../dist/browser.solidity.worker');
 
 test('createCompileInput creates standard JSON input', () => {
   const input = JSON.parse(
@@ -46,4 +49,8 @@ test('createCompileInput requires at least one source', () => {
     () => createCompileInput({}),
     /at least one Solidity source/
   );
+});
+
+test('serialized worker has no external async helper dependency', () => {
+  assert.doesNotMatch(browserSolidityCompiler.toString(), /__awaiter/);
 });

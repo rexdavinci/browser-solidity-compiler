@@ -9,22 +9,32 @@ function browserSolidityCompiler() {
   let loadedVersion: string | undefined;
   let compile: ((input: string, callback: number) => string) | undefined;
 
-  ctx.addEventListener('message', async ({ data }) => {
+  ctx.addEventListener('message', ({ data }) => {
     const { id, input, version } = data;
-    try {
-      if (input === 'fetch-compiler-versions') {
-        const response = await fetch(
-          'https://binaries.soliditylang.org/bin/list.json',
-          { cache: 'default' }
-        );
+    const reportError = (error: unknown) => {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      postMessage({ id, error: { name: 'CompilerError', message } });
+    };
+
+    if (input === 'fetch-compiler-versions') {
+      fetch('https://binaries.soliditylang.org/bin/list.json', {
+        cache: 'default',
+      })
+        .then((response) => {
         if (!response.ok) {
           throw new Error(
             `Unable to fetch compiler versions (${response.status} ${response.statusText})`
           );
         }
-        const result = await response.json();
-        postMessage({ id, result });
-      } else {
+        return response.json();
+      })
+        .then((result) => postMessage({ id, result }))
+        .catch(reportError);
+      return;
+    }
+
+    try {
         if (typeof version !== 'string' || version.length === 0) {
           throw new TypeError('A compiler version URL is required');
         }
@@ -51,11 +61,8 @@ function browserSolidityCompiler() {
         }
         const output = JSON.parse(compile(input, 0));
         postMessage({ id, result: output });
-      }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : String(error);
-      postMessage({ id, error: { name: 'CompilerError', message } });
+      reportError(error);
     }
   });
 }
