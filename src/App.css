@@ -321,6 +321,36 @@ select {
   font-size: 13px;
 }
 
+.upload-button {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  min-height: 39px;
+  margin-top: 17px;
+  padding: 9px 13px;
+  border: 1px dashed #aaa89f;
+  border-radius: 9px;
+  color: var(--ink) !important;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.upload-button:hover {
+  border-color: var(--ink);
+  background: #f6f5f0;
+}
+
+.upload-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
 .compile-button span:last-child {
   color: #afafa8;
   font-size: 11px;
@@ -356,8 +386,14 @@ select {
 }
 
 .editor-pane {
+  position: relative;
   border-right: 1px solid var(--line);
   background: #22221f;
+}
+
+.editor-pane.is-dragging {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .pane-title {
@@ -391,6 +427,66 @@ textarea {
   caret-color: var(--accent);
   font: 14px/1.75 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   tab-size: 4;
+}
+
+.file-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 9px 10px;
+  border-bottom: 1px solid #373733;
+  background: #1b1b19;
+}
+
+.file-strip button {
+  flex: 0 0 auto;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 6px 9px;
+  border: 1px solid #41413c;
+  border-radius: 6px;
+  background: #292925;
+  color: #aeaea6;
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.file-strip button.active {
+  border-color: #80772a;
+  background: #34311c;
+  color: #fff4a6;
+}
+
+.file-strip button.clear-files {
+  margin-left: auto;
+  border-style: dashed;
+  color: #f0b3ad;
+}
+
+.drop-message {
+  position: absolute;
+  inset: 54px 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 2px dashed var(--accent);
+  background: rgba(28, 28, 25, 0.94);
+  color: white;
+  pointer-events: none;
+}
+
+.drop-message strong {
+  font-size: 20px;
+}
+
+.drop-message span {
+  color: #bbb9b0;
+  font-size: 12px;
 }
 
 .output-pane {
@@ -479,6 +575,17 @@ textarea {
 .contract-heading h3 {
   margin: 0;
   font-size: 17px;
+}
+
+.contract-heading small {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--muted);
+  font: 10px ui-monospace, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .contract-heading span {
@@ -604,6 +711,10 @@ footer a {
 
   .compile-button {
     margin-left: 0;
+  }
+
+  .upload-button {
+    margin-top: 0;
   }
 
   .feature-row {

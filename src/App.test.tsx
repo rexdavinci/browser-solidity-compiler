@@ -1,6 +1,9 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
-import { getCompilerVersions } from '@agnostico/browser-solidity-compiler';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  getCompilerVersions,
+  solidityCompiler,
+} from '@agnostico/browser-solidity-compiler';
 import App from './App';
 
 jest.mock('@agnostico/browser-solidity-compiler', () => ({
@@ -22,5 +25,44 @@ test('renders the browser compiler workspace', async () => {
   ).toContain('contract Greeter');
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /compile/i })).toBeEnabled()
+  );
+});
+
+test('loads multiple Solidity files as named sources', async () => {
+  (getCompilerVersions as jest.Mock).mockResolvedValue({
+    releases: { '0.8.20': 'soljson-v0.8.20.js' },
+    latestRelease: '0.8.20',
+  });
+  (solidityCompiler as jest.Mock).mockResolvedValue({ contracts: {} });
+
+  render(<App />);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /compile/i })).toBeEnabled()
+  );
+
+  const input = screen.getByLabelText(/upload \.sol files/i);
+  const token = new File(['contract Token {}'], 'Token.sol', {
+    type: 'text/plain',
+  });
+  const app = new File(
+    ['import "./Token.sol"; contract App is Token {}'],
+    'App.sol',
+    { type: 'text/plain' }
+  );
+  fireEvent.change(input, { target: { files: [token, app] } });
+
+  expect(await screen.findByRole('button', { name: 'Token.sol' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'App.sol' })).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: /compile/i }));
+  await waitFor(() => expect(solidityCompiler).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText('0 contracts')).toBeVisible();
+  expect(solidityCompiler).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sources: {
+        'Token.sol': 'contract Token {}',
+        'App.sol': 'import "./Token.sol"; contract App is Token {}',
+      },
+    })
   );
 });
